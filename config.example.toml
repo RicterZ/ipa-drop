@@ -1,0 +1,59 @@
+# ipa-drop 配置文件模板
+# 复制为 config.toml（或运行 `./ipa-drop init`）后按需修改。
+# 修改后无需重启，下次 sync / 后台定时检查会自动生效；
+# 若修改了 daemon.interval_minutes，请重新运行 `./ipa-drop daemon install`。
+
+# 可选：自定义状态与签名输出目录（默认分别为 .state 和 .build）
+# state_dir = ".state"
+# output_dir = ".build"
+
+[signing]
+backend = "plumesign"        # "plumesign"（脱离 Xcode，推荐）或 "xcode"
+team_id = ""                 # plumesign 后端可留空（自动校验证书）；xcode 后端必填 10 位 Apple Team ID
+# plumesign_bin = ".bin/plumesign"  # 可选：自定义 plumesign 可执行文件路径
+# entitlements_dir = "entitlements" # 可选：自定义 entitlements 目录（按 <bundle_id>.plist 匹配）
+preserve_bundle_id = true    # 保留原 Bundle ID（覆盖更新不丢 App 数据）
+renew_before_days = 2.0      # 剩余有效期不足 2 天时自动重新签名（7 天免费签即第 5 天自动续）
+min_valid_days = 5.0         # 新签出的描述文件至少应有 5 天有效期
+warn_before_days = 1.5       # 设备上已安装版本剩余不足 1.5 天仍未成功推送时发系统通知
+timeout_seconds = 300        # 单次签名超时时间（秒）
+
+[daemon]
+label = "local.ipa-drop.agent"
+interval_minutes = 30        # 后台检查频率（分钟，最小 5）
+notify_on_success = false    # 静默续签成功时是否弹系统通知
+notify_cooldown_hours = 6.0  # 同类提醒的最小通知间隔（小时）
+
+[devices]
+install_timeout_seconds = 180
+# 可选：只同步指定设备或排除某些设备（支持设备名、别名或 UDID）
+# only = ["MyPhone", "MyPad"]
+# exclude = ["OldPhone"]
+
+# 可选：设备别名 -> UDID，用于区分同名旧设备（运行 `./ipa-drop discover` 可直接生成）
+[devices.aliases]
+# MyPhone = "00008110-0000000000000000"
+# MyPad = "00008120-0000000000000000"
+
+# 远程 VPN / Tailscale CoreDevice 桥接：
+# 当设备不在局域网但可通过 Tailscale/VPN 访问时，自动拉起本地-only `dns-sd -P` + asyncio TCP 转发
+[devices.remote]
+enabled = true
+interface = "auto"           # "auto" 自动探测默认出口网卡，也可显式指定如 "en0"
+auto_discover_tailscale = true # 自动从 `tailscale status --json` 匹配同名 iOS 节点
+tunnel_port_window = 60      # 动态隧道端口预绑定窗口大小
+ready_wait_seconds = 3.0     # 启动 Bonjour 代理后等待 remotepairingd 发现的秒数
+
+# 可选：手动指定设备名/UDID -> 远程 VPN IP（支持单个字符串或候选 IP 列表，按顺序自动探活）
+[devices.remote.hosts]
+# MyPhone = "100.64.0.10"
+# MyPad = ["100.64.0.11", "192.0.2.11"]
+
+[apps]
+# 自动扫描此目录下的 *.ipa 和 *.app；若存在 ipas/<name>.ipa 会优先于下面显式配置的 path
+scan_dir = "ipas"
+
+# 可选：显式纳管指定路径的 .ipa 或 .app（也支持按应用覆盖 devices 或 entitlements_dir）
+# [apps.demo-app]
+# path = "/path/to/DemoApp.ipa"
+# devices = ["MyPhone"]
